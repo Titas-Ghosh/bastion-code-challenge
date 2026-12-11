@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm libclang-rt-18-dev
+      - run: cargo fmt --check
+      - run: cargo clippy --release --all-targets -- -D warnings
+      - run: cargo clippy --release --all-targets --features hardened -- -D warnings
+
+  # Unit + integration tests, then a short fuzzing campaign per build.
+  # vulnerable: the fuzzer must still find the planted bugs (--expect-crash).
+  # hardened:   the fuzzer must find nothing (--fail-on-crash).
+  test-and-fuzz:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: vulnerable
+            features: ""
+            gate: --expect-crash
+          - variant: hardened
+            features: --features hardened
+            gate: --fail-on-crash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm libclang-rt-18-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.variant }}
+      - name: Tests
+        run: cargo test --release ${{ matrix.features }}
+      - name: Fuzz for 60 seconds
+        run: cargo run --release ${{ matrix.features }} -- fuzz --seconds 60 --out out ${{ matrix.gate }}
+      - name: Triage crashes
+        if: matrix.variant == 'vulnerable'
+        run: cargo run --release -- triage out/crashes --json out/triage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-${{ matrix.variant }}
+          path: out/
+
+  # Same harness, different engine.
+  aflplusplus:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y afl++ clang
+      - run: make -C afl
+      - name: Fuzz with AFL++ for 30 seconds
+        run: AFL_NO_UI=1 make -C afl fuzz SECONDS=30
+      - name: AFL++ found at least one crash
+        run: test -n "$(ls afl/out/default/crashes | grep '^id:')"

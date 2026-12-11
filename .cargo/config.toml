@@ -1,0 +1,5 @@
+# The C target is built with -fsanitize=address, so the final link has to pull
+# in clang's ASan runtime. Letting clang drive the link does that for us.
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"
+rustflags = ["-C", "link-arg=-fsanitize=address"]

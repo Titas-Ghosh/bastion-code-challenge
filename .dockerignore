@@ -1,0 +1,5 @@
+target
+out*
+afl/out
+afl/sfm_afl*
+.git
