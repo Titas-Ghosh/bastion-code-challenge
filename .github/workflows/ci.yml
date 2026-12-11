@@ -11,7 +11,7 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -36,7 +36,7 @@ jobs:
             features: --features hardened
             gate: --fail-on-crash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - run: sudo apt-get update && sudo apt-get install -y clang llvm libclang-rt-18-dev
       - uses: Swatinem/rust-cache@v2
@@ -59,7 +59,7 @@ jobs:
   aflplusplus:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y afl++ clang
       - run: make -C afl
       - name: Fuzz with AFL++ for 30 seconds
