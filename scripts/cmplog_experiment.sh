@@ -8,9 +8,14 @@ set -eu
 runs="${1:-10}"
 seconds="${2:-20}"
 outdir="${3:-out-experiment}"
-bin=target/release/bastion-sfm-fuzz
+# Respect CARGO_TARGET_DIR, or the binary is looked for in the wrong place.
+bin="${CARGO_TARGET_DIR:-target}/release/bastion-sfm-fuzz"
 
 cargo build --release --quiet
+if [ ! -x "$bin" ]; then
+  echo "error: fuzzer binary not found at $bin" >&2
+  exit 1
+fi
 rm -rf "$outdir"
 
 for mode in cmplog plain; do
